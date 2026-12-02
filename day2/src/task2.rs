@@ -1,77 +1,93 @@
-use std::collections::HashMap;
+// Task 2 asks for the FURTHEST possible distance!
 
-// repeat once for all possible offsets
-const PATTERN: &str = "roygbvroygbv";
+const COLORS: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
+const N: usize = COLORS.len();
 
-fn position(color: char) -> u32 {
-    PATTERN.find(color).unwrap() as u32
+/// Return the index of a color in the pattern
+fn position(color: char) -> usize {
+    COLORS.iter().position(|&c| c == color).unwrap()
 }
 
+/// For a given color, return the colors we want next in descending order of priority
 fn wanted(color: char) -> Vec<char> {
     let begin = position(color) as usize;
-    let pattern = &PATTERN[begin + 1..begin + 7];
-
-    pattern.chars().rev().collect()
+    COLORS
+        .iter()
+        .rev()
+        .cycle()
+        .skip(N - 1 - begin) // for y, skip (6 - 1 - 2) = 3, so to y, next would be o
+        .take(N)
+        .copied()
+        .collect()
 }
 
-fn step(current: char, wanted: char) -> u32 {
-    let cost: i32 = position(wanted) as i32 - position(current) as i32;
-    if cost <= 0 {
-        // Wrap around
-        (cost + 6) as u32
+/// Calculate the cost of a single step, from current to wanted
+/// Taking wrap-around and same-color into account
+fn step(current: char, next: char) -> u32 {
+    let current = position(current) as u32;
+    let next = position(next) as u32;
+
+    if next > current {
+        next - current
     } else {
-        // Easy case
-        cost as u32
+        next + N as u32 - current
     }
 }
 
+/// Calculate the total cost when executing the given input
 fn total_cost(input: &str) -> u32 {
-    let mut total_cost: u32 = 0;
-    let mut current_position = 'r';
-
-    for c in input.chars() {
-        total_cost += step(current_position, c);
-        current_position = c;
-    }
-
-    total_cost
+    input
+        .chars()
+        .scan('r', |current, next| {
+            let cost = step(*current, next);
+            *current = next;
+            Some(cost)
+        })
+        .sum()
 }
 
 #[derive(Debug)]
 struct Optimizer {
-    remaining: HashMap<char, u32>,
-    available: u32,
+    /// The remaining colors we can place
+    remaining: [u32; N],
+
+    /// The current color the cursor points at
     current_position: char,
 }
 
 impl Optimizer {
-    fn new() -> Optimizer {
-        Optimizer {
-            remaining: HashMap::new(),
-            available: 0,
-            current_position: 'r',
-        }
-    }
+    /// Crate Optimizer
+    /// Fill remaining + available from the input colors
+    fn from_str(input: &str) -> Optimizer {
+        let mut remaining: [u32; N] = [0,0,0,0,0,0];
 
-    fn parse(&mut self, input: &str) {
         for c in input.chars() {
-            *self.remaining.entry(c).or_insert(0) += 1;
-            self.available += 1;
+            remaining[position(c)] += 1;
+        }
+
+        Optimizer {
+            remaining,
+            current_position: COLORS[0],
         }
     }
+    
+    /// Total number of colors still available
+    fn available(&self) -> u32 {
+        self.remaining.iter().sum()
+    }
 
+    /// Do the needful
     fn optimize(mut self) -> String {
-        let mut result = String::with_capacity(self.available as usize);
+        let mut result = String::with_capacity(self.available() as usize);
 
-        while self.available > 0 {
+        while self.available() > 0 {
             let candidates = wanted(self.current_position);
 
-            for candidate in candidates {
-                if *self.remaining.entry(candidate).or_insert(0) > 0 {
-                    result.push(candidate);
-                    self.remaining.entry(candidate).and_modify(|f| *f -= 1);
-                    self.available -= 1;
-                    self.current_position = candidate;
+            for c in candidates {
+                if self.remaining[position(c)] > 0 {
+                    result.push(c);
+                    self.remaining[position(c)] -= 1;
+                    self.current_position = c;
                     break;
                 }
             }
@@ -83,8 +99,7 @@ impl Optimizer {
 
 fn main() {
     let input = include_str!("../input.txt");
-    let mut optimizer = Optimizer::new();
-    optimizer.parse(input);
+    let optimizer = Optimizer::from_str(input);
     println!("Optimizer: {:?}", optimizer);
     let optimized = optimizer.optimize();
     println!("optimized: {:}", optimized);
@@ -128,4 +143,25 @@ fn test_total_cost() {
     assert_eq!(total_cost("roygbv"), 11);
     assert_eq!(total_cost("vbgyor"), 30);
     assert_eq!(total_cost("vvvvvv"), 35);
+}
+
+#[test]
+fn test_optimizer_empty() {
+    let o = Optimizer::from_str("");
+    let result = o.optimize();
+    assert_eq!(result, "");
+}
+
+#[test]
+fn test_optimizer_simple() {
+    let o = Optimizer::from_str("roygbvroygbv");
+    let result = o.optimize();
+    assert_eq!(result, "rrvvbbggyyoo");
+}
+
+#[test]
+fn test_optimizer_gaps() {
+    let o = Optimizer::from_str("robvrobvrobvrobvrobv");
+    let result = o.optimize();
+    assert_eq!(result, "rrrrrvvvvvbbbbbooooo");
 }
