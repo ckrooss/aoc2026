@@ -23,19 +23,19 @@ fn main() {
 
     for x in 0..N {
         for y in 0..N {
-            if forest[x][y] == false {
+            if !forest[x][y] {
                 continue;
             }
 
             let max_step = N-std::cmp::max(x,y);
             for distance in 1..max_step {
-                if forest[x][y+distance] == false {
+                if !forest[x][y+distance] {
                     continue;
                 }
-                if forest[x+distance][y+distance] == false {
+                if !forest[x+distance][y+distance] {
                     continue;
                 }
-                if forest[x+distance][y] == false {
+                if !forest[x+distance][y] {
                     continue;
                 }
                 squares += 1;
@@ -43,5 +43,5 @@ fn main() {
         }
     }
 
-    println!("Total squares: {}", squares);
+    println!("Total squares: {squares}");
 }
