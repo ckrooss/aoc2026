@@ -5,6 +5,7 @@ fn printer(seq: &str, len: usize) -> String {
     seq.chars().cycle().take(len).collect()
 }
 
+/// Return true if a single character pattern matches the sequence
 fn single_char(seq: &str) -> Option<char> {
     use std::collections::HashSet;
 
@@ -25,10 +26,9 @@ fn single_char(seq: &str) -> Option<char> {
 
 }
 
+/// Return true if the repeated pattern matches seq, taking wildcards into account
 fn matches(seq: &str, pattern: &str) -> bool {
-    
     if pattern.is_empty() {
-        //println!("matches({}, {}) => false (empty)", seq, pattern);
         return false;
     }
     
@@ -38,11 +38,9 @@ fn matches(seq: &str, pattern: &str) -> bool {
         let b = it.next().unwrap();
 
         if a != b && a != '?' {
-            //println!("matches({}, {}) => false (mismatch: {} != {})", seq, pattern, a, b);
             return false;
         }
     }
-    //println!("matches({}, {}) => true", seq, pattern);
     true
 }
 
@@ -50,9 +48,14 @@ fn matches(seq: &str, pattern: &str) -> bool {
 
 fn shortest_sequence(seq: &str, index: Option<usize>, pattern: Option<String>) -> Option<String> {
     let mut pattern = pattern.unwrap_or_default();
+    //println!("Pattern: {pattern}");
 
     if let Some(c) = single_char(seq) {
         return Some(c.to_string());
+    }
+
+    if matches(seq, &pattern) {
+        return Some(pattern);
     }
 
     for (index, c) in seq.chars().enumerate().skip(index.unwrap_or(0)) {
@@ -99,7 +102,7 @@ fn main() {
     for line in input.lines() {
         let printed = shortest_sequence(line, None, None).unwrap();
         sum += printed.len();
-        println!("{} -> {}", line, printed);
+        //println!("{} -> {}", line, printed);
     }
     println!("Total len: {sum}");
 }
@@ -121,6 +124,8 @@ mod tests {
         assert!(solution_matches("??bg?v??", "bvbg".len()));
         assert!(solution_matches("??b?????", "b".len()));
         assert!(solution_matches("???", "r".len()));
+
+        assert_eq!(shortest_sequence("r?rg?", None, None).unwrap(), "rg");
     }
 
     #[test]
