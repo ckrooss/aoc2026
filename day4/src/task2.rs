@@ -6,49 +6,34 @@ fn shortest_sequence(seq: &str) -> Option<String> {
     
     
     for k in 1..=n {
-        let mut colors: Vec<char> = vec!['?'; n];
-        let mut seen: Vec<bool> = vec![false; n];
+        let mut colors: Vec<Option<char>> = vec![None; k];
         let mut ok = true;
-        println!("\nk={k}");
+        //println!("\nk={k}");
 
         for (i, c) in seq.chars().enumerate() {
             let r = i % k;
-            println!("i={i}, r={r}");
+            //println!("i={i}, r={r}");
             
             if c == '?' {
-                println!("Skipping '?'");
+                //println!("Skipping '?'");
                 continue;
             }
 
-            if seen[r] {
-                if colors[r] != c {
-                    println!("k={k} invalid, {} != {c}", colors[r]);
+            if let Some(color) = colors[r] {
+                if color != c {
+                    //println!("k={k} invalid, {} != {c}", colors[r]);
                     ok = false;
                     break;
                 }
-                else {
-                    println!("ok, checked {c}");
-                }
             }
             else {
-                println!("ok, insert {c}");
-                colors[r] = c;
-                seen[r] = true;
+                //println!("ok, insert {c}");
+                colors[r] = Some(c);
             }
         }
         if ok {
-            println!("k={} valid", k);
-            let mut result = String::new();
-            for color in colors.iter().take(k) {
-                if *color != '?' {
-                    result.push(*color);
-                }
-                else {
-                    result.push('r');
-                }
-            }
-            println!("result={}", result);
-            return Some(result);
+            //println!("k={} valid", k);
+            return Some(colors.iter().map(|c|c.unwrap_or('r')).collect());
         }
     }
 
