@@ -1,4 +1,6 @@
-#[derive(Debug, PartialEq)]
+use std::collections::HashSet;
+
+#[derive(Debug, PartialEq, Clone)]
 enum Button {
     Number(u32),
     Replace(u32, u32),
@@ -39,6 +41,9 @@ fn parse_input(input: &str) -> Vec<Button> {
 }
 
 fn replace(a: u32, b: u32, n: u32) -> u32 {
+    if a == 0 {
+        return b;
+    }
     let mut tmp = n; // 1232
     let mut digits = 0;
     while tmp > 0 {
@@ -75,34 +80,51 @@ fn oct(mut n: u32) -> u32 {
     result
 }
 
-fn calculate_result(buttons: Vec<Button>) -> u32 {
-    let mut acc: u32 = 0;
-    for button in buttons {
-        match button {
-            Button::Number(n) => {
-                if acc == 0 {
-                    acc = n
-                } else {
-                    acc *= 10;
-                    acc += n;
-                }
-            }
-            Button::Replace(a, b) => acc = replace(a, b, acc),
-            Button::Multiply(n) => acc *= n,
-            Button::Back => acc /= 10,
-            Button::Divide(n) => acc /= n,
-            Button::Oct => {acc = oct(acc)}
-        }
-    }
+fn apply_button(acc: u32, button: &Button) -> u32 {
+    let new_acc: u32 = match *button {
+        Button::Number(n) => (10 * acc) + n,
+        Button::Replace(a, b) => replace(a, b, acc),
+        Button::Multiply(n) => acc * n,
+        Button::Back => acc / 10,
+        Button::Divide(n) => acc / n,
+        Button::Oct => oct(acc),
+    };
 
-    acc
+    if new_acc > 9999 { acc } else { new_acc }
+}
+
+struct Node {
+    acc: u32,
+    depth: u32,
 }
 
 fn main() {
     let input = include_str!("../input.txt");
     let buttons = parse_input(input);
-    let result = calculate_result(buttons);
-    println!("Result = {result}");
+
+    let mut done: HashSet<u32> = HashSet::new();
+    let mut todo: Vec<Node> = Vec::new();
+    todo.push(Node {
+        acc: 0,
+        depth: 0,
+    });
+
+    while let Some(node) = todo.pop() {
+        if node.depth >= 3 {
+            continue;
+        }
+        
+        for button in buttons.iter() {
+            let acc = apply_button(node.acc, button);
+            done.insert(acc);
+            todo.push(Node {
+                acc,
+                depth: node.depth + 1,
+            });
+        }
+    }
+
+    println!("Result = {}", done.iter().sum::<u32>());
 }
 
 #[cfg(test)]
@@ -146,39 +168,13 @@ mod tests {
     }
 
     #[test]
-    fn calculate_result_examples() {
-        assert_eq!(calculate_result(parse_input("")), 0);
-        assert_eq!(calculate_result(parse_input("[9] [oct] [bksp]")), 1);
-        assert_eq!(calculate_result(parse_input("[9] [/2] [/2]")), 2);
-        assert_eq!(calculate_result(parse_input("[9] [/2]")), 4);
-        assert_eq!(calculate_result(parse_input("[9] [oct] [/2]")), 5);
-        assert_eq!(calculate_result(parse_input("[9] [*9] [bksp]")), 8);
-        assert_eq!(calculate_result(parse_input("[9]")), 9);
-        assert_eq!(calculate_result(parse_input("[9] [oct]")), 11);
-        assert_eq!(calculate_result(parse_input("[9] [oct] [oct]")), 13);
-        assert_eq!(calculate_result(parse_input("[9] [/2] [*9]")), 36);
-        assert_eq!(calculate_result(parse_input("[9] [*9] [/2]")), 40);
-        assert_eq!(calculate_result(parse_input("[9] [9] [/2]")), 49);
-        assert_eq!(calculate_result(parse_input("[9] [*9]")), 81);
-        assert_eq!(calculate_result(parse_input("[9] [*9] [1->9]")), 89);
-        assert_eq!(calculate_result(parse_input("[9] [9]")), 99);
-        assert_eq!(calculate_result(parse_input("[9] [oct] [9]")), 119);
-        assert_eq!(calculate_result(parse_input("[9] [*9] [oct]")), 121);
-        assert_eq!(calculate_result(parse_input("[9] [9] [oct]")), 143);
-        assert_eq!(calculate_result(parse_input("[9] [*9] [*9]")), 729);
-        assert_eq!(calculate_result(parse_input("[9] [*9] [9]")), 819);
-        assert_eq!(calculate_result(parse_input("[9] [9] [*9]")), 891);
-        assert_eq!(calculate_result(parse_input("[9] [9] [9]")), 999);
-    }
-
-    #[test]
     fn replace_examples() {
         assert_eq!(replace(3, 4, 12345), 12445);
         assert_eq!(replace(1, 2, 987654321), 987654322);
         assert_eq!(replace(8, 2, 828282828), 222222222);
     }
 
-        #[test]
+    #[test]
     fn octal_examples() {
         assert_eq!(oct(0), 0);
         assert_eq!(oct(123), 173);
