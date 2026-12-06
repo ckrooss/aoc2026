@@ -1,3 +1,7 @@
+#![feature(test)]
+
+extern crate test;
+
 use std::collections::HashSet;
 
 #[derive(Debug, PartialEq, Clone)]
@@ -41,10 +45,11 @@ fn parse_input(input: &str) -> Vec<Button> {
 }
 
 fn replace(a: u32, b: u32, n: u32) -> u32 {
-    if a == 0 {
+    if a == 0 && n == 0 {
         return b;
     }
-    let mut tmp = n; // 1232
+
+    let mut tmp = n;
     let mut digits = 0;
     while tmp > 0 {
         tmp /= 10;
@@ -55,7 +60,7 @@ fn replace(a: u32, b: u32, n: u32) -> u32 {
 
     for idx in 0..digits {
         let mult = 10u32.pow(idx);
-        let mut digit   = n % (10 * mult) / mult;
+        let mut digit = n % (10 * mult) / mult;
 
         if digit == a {
             digit = b;
@@ -100,25 +105,22 @@ struct Node {
     depth: u32,
 }
 
-fn main() {
+fn task1() {
     let input = include_str!("../input.txt");
     let buttons = parse_input(input);
 
-    let mut done: HashSet<u32> = HashSet::new();
     let mut todo: Vec<Node> = Vec::new();
-    todo.push(Node {
-        acc: 0,
-        depth: 0,
-    });
+    let mut done: HashSet<u32> = HashSet::new();
+
+    todo.push(Node { acc: 0, depth: 0 });
 
     while let Some(node) = todo.pop() {
+        if node.depth >= 3 {
+            continue;
+        }
+
         for button in buttons.iter() {
             let acc = apply_button(node.acc, button);
-            if done.contains(&acc) {
-                println!("[depth {}][acc={} -> {:?} new_acc={} -> SKIP]", node.depth, node.acc, button, acc);
-                continue;
-            }
-            println!("[depth {}][acc={} -> {:?} new_acc={}]", node.depth, node.acc, button, acc);
             done.insert(acc);
             todo.push(Node {
                 acc,
@@ -127,12 +129,43 @@ fn main() {
         }
     }
 
-    println!("Result = {}", done.into_iter().sum::<u32>());
+    println!("Task 1 Result = {}", done.into_iter().sum::<u32>());
+}
+
+fn task2() {
+    let input = include_str!("../input.txt");
+    let buttons = parse_input(input);
+
+    let mut done: HashSet<u32> = HashSet::new();
+    let mut todo: Vec<Node> = Vec::new();
+    todo.push(Node { acc: 0, depth: 0 });
+
+    while let Some(node) = todo.pop() {
+        for button in buttons.iter() {
+            let acc = apply_button(node.acc, button);
+            if done.contains(&acc) {
+                continue;
+            }
+            done.insert(acc);
+            todo.push(Node {
+                acc,
+                depth: node.depth + 1,
+            });
+        }
+    }
+
+    println!("Task 2 Result = {}", done.into_iter().sum::<u32>());
+}
+
+fn main() {
+    task1();
+    task2();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use test::Bencher;
 
     #[test]
     fn parse_input_examples() {
@@ -175,6 +208,11 @@ mod tests {
         assert_eq!(replace(3, 4, 12345), 12445);
         assert_eq!(replace(1, 2, 987654321), 987654322);
         assert_eq!(replace(8, 2, 828282828), 222222222);
+        assert_eq!(replace(0, 2, 10), 12);
+        assert_eq!(replace(0, 2, 0), 2);
+        assert_eq!(replace(0, 2, 10), 12);
+        assert_eq!(replace(0, 2, 101), 121);
+        assert_eq!(replace(0, 2, 2004), 2224);
     }
 
     #[test]
@@ -182,5 +220,38 @@ mod tests {
         assert_eq!(oct(0), 0);
         assert_eq!(oct(123), 173);
         assert_eq!(oct(999), 1747);
+    }
+
+    #[cfg(test)]
+    fn replace_with_strings(a: u32, b: u32, n: u32) -> u32 {
+        let a = format!("{}", a);
+        let b = format!("{}", b);
+        let n = format!("{}", n);
+        n.replace(&a, &b).parse::<u32>().unwrap()
+    }
+
+    #[cfg(test)]
+    fn oct_with_strings(n: u32) -> u32 {
+        format!("{:o}", n).parse::<u32>().unwrap()
+    }
+
+    #[bench]
+    fn bench_replace_integers(b: &mut Bencher) {
+        b.iter(|| replace(8, 2, 828282828));
+    }
+
+    #[bench]
+    fn bench_replace_strings(b: &mut Bencher) {
+        b.iter(|| replace_with_strings(8, 2, 828282828));
+    }
+
+    #[bench]
+    fn bench_oct(b: &mut Bencher) {
+        b.iter(|| oct(828828));
+    }
+
+    #[bench]
+    fn bench_oct_strings(b: &mut Bencher) {
+        b.iter(|| oct_with_strings(828828));
     }
 }
